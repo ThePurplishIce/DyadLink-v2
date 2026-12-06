@@ -93,7 +93,7 @@ pipeline:
 
 - An `AudioWorkletNode` taps the mic stream (post-AEC) into a 20 s rolling
   PCM buffer; an energy VAD (adaptive noise floor, 350 ms speech onset,
-  700 ms endpoint, 15 s cap) detects utterance boundaries; sustained speech
+  2 s endpoint, 15 s cap) detects utterance boundaries; sustained speech
   (500 ms) while the reply plays interrupts it (barge-in).
 - Each finished utterance is resampled to 16 kHz WAV, base64-encoded and
   emitted via `setStateValue("utterance", …)` — the **only** path where
@@ -114,6 +114,12 @@ pipeline:
   (`root.__dlvSession`), because Streamlit re-invokes the component
   function whenever `data` changes; this keeps camera/listeners alive
   across reply updates instead of restarting capture.
+
+- Latency work: observation-memory extraction runs in a background thread
+  pool (`home._queue_observation`/`_drain_observation_notes`) so it never
+  blocks the reply path, and voice-call replies are generated with
+  `voice=True` — a brevity instruction plus a 160-token cap, because short
+  spoken turns finish generation and TTS sooner (and suit elders better).
 
 ### Call frame and 3D avatar
 

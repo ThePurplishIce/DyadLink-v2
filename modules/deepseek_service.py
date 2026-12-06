@@ -467,16 +467,17 @@ def generate_reply(
     user_turns: int,
     response_language: str = "Traditional Chinese",
     empathy: bool = False,
+    voice: bool = False,
 ) -> AssistantReply:
     _check_budget()
     request_messages, model = _build_reply_request(
-        messages, user_turns, response_language, empathy
+        messages, user_turns, response_language, empathy, voice
     )
     body = {
         "model": model,
         "messages": request_messages,
         "temperature": 0.35,
-        "max_tokens": 320,
+        "max_tokens": 160 if voice else 320,
         "response_format": {"type": "text"},
         "thinking": {"type": "disabled"},
         "safety_check": {"level": "high"},
@@ -531,6 +532,7 @@ def _build_reply_request(
     user_turns: int,
     response_language: str,
     empathy: bool,
+    voice: bool = False,
 ) -> tuple[list[dict[str, str]], str]:
     if (
         not messages
@@ -554,6 +556,11 @@ def _build_reply_request(
         "除非使用者明確要求總結，否則繼續以一個簡短問題回應。"
         f"請使用{response_language}回答。"
     )
+    if voice:
+        instruction = (
+            f"{instruction}\n使用者正在語音通話中，靠聽的；"
+            "務必只用一至兩個短句回應，愈短愈好。"
+        )
     if empathy:
         instruction = f"{instruction}\n{EMPATHY_INSTRUCTION}"
     request_messages = [

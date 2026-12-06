@@ -3,7 +3,9 @@ from __future__ import annotations
 import base64
 from datetime import date
 from html import escape
+import queue
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import streamlit as st
 from streamlit.errors import StreamlitInvalidLayoutContextError
@@ -32,7 +34,10 @@ from modules.i18n import (
 )
 from modules.crisis import detects_crisis
 from modules.medical_safety import requires_medical_disclaimer
-from modules.memory_extractor import extract_memory_from_input
+from modules.memory_extractor import (
+    extract_memory_from_input,
+    extract_memory_with_key,
+)
 from modules.observation_log import (
     initialize_observation_state,
     render_observation_panel,
@@ -121,6 +126,44 @@ def _mock_reply(user_turns: int) -> str:
     return f"{tr('mock_thanks')} {tr(question_key)}"
 
 
+_OBS_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="dyadlink-obs")
+_OBS_RESULTS: "queue.Queue[dict]" = queue.Queue()
+
+
+def _obs_worker(api_key: str, content: str, language: str) -> None:
+    note = extract_memory_with_key(api_key, content, language)
+    if note:
+        _OBS_RESULTS.put(note)
+
+
+def _queue_observation(content: str) -> None:
+    """Log observation notes without blocking the reply path.
+
+    With a live key the DeepSeek extraction runs in a background thread and
+    lands in ``auto_memory_log`` when a later pass drains the queue — the
+    user never waits for it. Without a key the keyword fallback is instant
+    and stays inline.
+    """
+    api_key = get_api_key()
+    consent = bool(st.session_state.get(CONSENT_SESSION_KEY, False))
+    if api_key and consent:
+        _OBS_POOL.submit(
+            _obs_worker, api_key, content, get_response_language()
+        )
+    else:
+        _record_observation(content)
+
+
+def _drain_observation_notes() -> None:
+    """Move finished background extraction notes into the session log."""
+    while True:
+        try:
+            note = _OBS_RESULTS.get_nowait()
+        except queue.Empty:
+            return
+        st.session_state.setdefault("auto_memory_log", []).append(note)
+
+
 def _record_observation(content: str) -> None:
     try:
         note = extract_memory_from_input(content)
@@ -152,6 +195,7 @@ def _append_user_message(
     api_key: str | None,
     live_enabled: bool,
     defer_reply: bool = True,
+    voice: bool = False,
 ) -> None:
     clean_content = content.strip()
     if not clean_content:
@@ -228,7 +272,7 @@ def _append_user_message(
     )
     st.session_state["user_turns"] += 1
     user_turns = st.session_state["user_turns"]
-    _record_observation(clean_content)
+    _queue_observation(clean_content)
     _attach_text_metrics(clean_content)
 
     if is_emotionally_distressed(clean_content):
@@ -255,6 +299,7 @@ def _append_user_message(
                 user_turns,
                 response_language=get_response_language(),
                 empathy=empathy_active,
+                voice=voice,
             )
             reply = result.content
             mode = "deepseek"
@@ -731,7 +776,7 @@ def _handle_call_utterance(
     # Call mode needs the reply synchronously (it feeds TTS right away),
     # so this path skips the typed-chat streaming deferral.
     _append_user_message(
-        transcription.text, api_key, live_enabled, defer_reply=False
+        transcription.text, api_key, live_enabled, defer_reply=False, voice=True
     )
     _attach_speech_metric(transcription.text, transcription.duration_ms)
 
@@ -764,6 +809,7 @@ def _vision_dialog_body() -> None:
     the page.
     """
     voice_only = st.session_state.get("call_kind") == "voice"
+    _drain_observation_notes()
     vision_error = st.session_state.pop("vision_error", None)
     if vision_error == "too_short":
         st.warning(tr("mm_error_too_short"))
@@ -802,6 +848,7 @@ def _vision_dialog_body() -> None:
 
 def main() -> None:
     _initialize_state()
+    _drain_observation_notes()
     sync_browser_history()
     sync_captures()
     api_key = get_api_key()

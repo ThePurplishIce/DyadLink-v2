@@ -945,7 +945,7 @@ function createSession(root, parentElement, cfg, setStateValue) {
     const speechMs = vad.speechTicks * TICK_MS;
     const silenceMs = vad.silenceTicks * TICK_MS;
     const durS = (pcmTotal - vad.speechStartSample) / audioCtx.sampleRate;
-    if ((silenceMs >= 700 && speechMs >= 350) || durS >= 15) {
+    if ((silenceMs >= 2000 && speechMs >= 350) || durS >= 15) {
       emitUtterance();
     }
   }

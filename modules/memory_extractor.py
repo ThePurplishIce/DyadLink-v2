@@ -202,6 +202,36 @@ def _sanitize_extraction(
     }
 
 
+def extract_memory_with_key(
+    api_key: str, user_input: str, response_language: str
+) -> dict[str, object] | None:
+    """Thread-safe DeepSeek extraction — no session-state access.
+
+    Used by the background extraction worker so observation logging never
+    blocks the reply path. Returns ``None`` on any failure (the note is
+    best-effort logging, never worth delaying or breaking a turn for).
+    """
+    clean_input = user_input.strip()
+    if not clean_input:
+        return None
+    try:
+        payload = extract_observation(
+            api_key,
+            clean_input,
+            response_language=response_language,
+        )
+    except Exception:
+        return None
+    record: dict[str, object] = {
+        "id": uuid.uuid4().hex[:12],
+        "created_at": time.time(),
+        "source_quote": clean_input[:300],
+        "source": "deepseek",
+    }
+    record.update(_sanitize_extraction(payload, clean_input))
+    return record
+
+
 def extract_memory_from_input(user_input: str) -> dict[str, object]:
     clean_input = user_input.strip()
     record: dict[str, object] = {
