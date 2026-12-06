@@ -272,6 +272,7 @@ function createSession(root, parentElement, cfg, setStateValue) {
   let L = cfg.strings || {};
   const modelUrl = cfg.modelUrl || DEFAULT_MODEL_URL;
   const callMode = cfg.mode === "call";
+  const videoOn = cfg.video !== false; // false = voice-only call
 
   const els = {};
   for (const sel of [
@@ -288,10 +289,27 @@ function createSession(root, parentElement, cfg, setStateValue) {
     ".dlv-unmute",
     ".dlv-error",
     ".dlv-done",
+    ".dlv-avatar",
+    ".dlv-avatar-fallback",
+    ".dlv-avatar-tile",
+    ".dlv-self-tile",
+    ".dlv-timer",
+    ".dlv-peer-name",
+    ".dlv-mic",
+    ".dlv-cam",
+    ".dlv-spk",
+    ".dlv-mic-lbl",
+    ".dlv-cam-lbl",
+    ".dlv-spk-lbl",
+    ".dlv-end-lbl",
+    ".dlv-cam-off",
+    ".dlv-mutebadge",
   ]) {
     els[sel] = root.querySelector(sel);
   }
   if (!els[".dlv-start"]) return { cleanup: () => {}, update: () => {} };
+  root.classList.toggle("call", callMode);
+  root.classList.toggle("voice", !videoOn);
 
   const video = els[".dlv-video"];
   const statusEl = els[".dlv-status"];
@@ -310,15 +328,34 @@ function createSession(root, parentElement, cfg, setStateValue) {
   const WAVE_LEN = 240; // ~8 s at 30 Hz
   let waveData = new Array(WAVE_LEN).fill(0);
 
+  const avatarEl = els[".dlv-avatar"];
+  const avatarFallback = els[".dlv-avatar-fallback"];
+  const avatarTile = els[".dlv-avatar-tile"];
+  const selfTile = els[".dlv-self-tile"];
+  const timerEl = els[".dlv-timer"];
+  const micBtn = els[".dlv-mic"];
+  const camBtn = els[".dlv-cam"];
+  const spkBtn = els[".dlv-spk"];
+  const camOffEl = els[".dlv-cam-off"];
+  const muteBadge = els[".dlv-mutebadge"];
+  if (!videoOn) {
+    if (selfTile) selfTile.hidden = true;
+    if (camBtn && camBtn.parentElement) camBtn.parentElement.hidden = true;
+  }
+  let micOn = true;
+  let camOn = videoOn;
+  let spkOn = true;
+  let avatar = null;
+  let disposedSession = false;
+
   const text = (el, key, fallback) => {
     if (el) el.textContent = L[key] || fallback || "";
   };
-  text(startBtn, callMode ? "call_start" : "start", callMode ? "Start call" : "Start observation");
-  text(stopBtn, callMode ? "call_end" : "stop", "Stop");
-  text(noteEl, "privacy_note", "Video and audio stay on this device.");
-  text(doneEl, "done_hint", "");
-  text(unmuteBtn, "enable_sound", "Tap for sound");
-  text(captionEl, "idle_hint", "");
+  const label = (btn, str) => {
+    if (!btn) return;
+    btn.setAttribute("aria-label", str);
+    btn.title = str;
+  };
   if (callMode && durationSel) durationSel.hidden = true;
   if (errorEl) errorEl.hidden = true;
 
@@ -343,6 +380,9 @@ function createSession(root, parentElement, cfg, setStateValue) {
   let pcmTapOk = false;
   let replyAudio = null;
   let lastReplyId = null;
+  let pendingReply = null;
+  let spkGain = null;
+  let replyAnalyser = null;
   const vad = {
     noise: 0.012,
     inSpeech: false,
@@ -420,11 +460,115 @@ function createSession(root, parentElement, cfg, setStateValue) {
     drawWave();
   }
 
+  function fmtClock(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const mm = String(Math.floor(s / 60)).padStart(2, "0");
+    const ss = String(s % 60).padStart(2, "0");
+    return `${mm}:${ss}`;
+  }
+
+  // Skype-style control bar: icon state, labels and tooltips follow the
+  // mic / camera / speaker toggles and whether a call is live.
+  function renderControls() {
+    const on = running;
+    const mic = micOn ? L.call_mic_on || "Mic" : L.call_mic_off || "Muted";
+    const cam = camOn ? L.call_cam_on || "Camera" : L.call_cam_off || "Camera off";
+    const spk = spkOn ? L.call_spk_on || "Speaker" : L.call_spk_off || "Speaker off";
+    if (micBtn) {
+      micBtn.disabled = !on;
+      micBtn.classList.toggle("off", !micOn);
+      label(micBtn, mic);
+    }
+    if (camBtn) {
+      camBtn.disabled = !on;
+      camBtn.classList.toggle("off", !camOn);
+      label(camBtn, cam);
+    }
+    if (spkBtn) {
+      spkBtn.disabled = !on;
+      spkBtn.classList.toggle("off", !spkOn);
+      label(spkBtn, spk);
+    }
+    text(els[".dlv-mic-lbl"], micOn ? "call_mic_on" : "call_mic_off", mic);
+    text(els[".dlv-cam-lbl"], camOn ? "call_cam_on" : "call_cam_off", cam);
+    text(els[".dlv-spk-lbl"], spkOn ? "call_spk_on" : "call_spk_off", spk);
+    const hang = L.call_hangup || "End";
+    const dial = callMode
+      ? L.call_start || "Call"
+      : L.start || "Start";
+    label(stopBtn, callMode ? hang : L.stop || "Stop");
+    label(startBtn, dial);
+    text(els[".dlv-end-lbl"], on ? "call_hangup" : callMode ? "call_start" : "start", on ? hang : dial);
+    if (camOffEl) camOffEl.hidden = !(videoOn && on && !camOn);
+    if (muteBadge) muteBadge.hidden = !(on && !micOn);
+    if (selfTile) {
+      selfTile.title = L.call_swap || "";
+      selfTile.setAttribute("aria-label", L.call_swap || "");
+    }
+    text(els[".dlv-peer-name"], "call_peer_name", "DyadLink");
+  }
+
   function setRunningUI(on) {
     if (startBtn) startBtn.hidden = on;
     if (stopBtn) stopBtn.hidden = !on;
     if (durationSel) durationSel.disabled = on;
-    if (doneEl) doneEl.hidden = on;
+    if (on && doneEl) doneEl.hidden = true;
+    if (timerEl) timerEl.hidden = !on;
+    renderControls();
+  }
+
+  function setAvatarState(s) {
+    if (avatar) avatar.setState(s);
+    root.classList.toggle("speaking", s === "speaking");
+  }
+
+  async function initAvatar() {
+    if (avatar || !avatarEl) return;
+    if (avatarFallback) avatarFallback.hidden = false; // shown while the model loads
+    try {
+      const probe = document.createElement("canvas");
+      if (!(probe.getContext("webgl2") || probe.getContext("webgl"))) {
+        throw new Error("no_webgl");
+      }
+      const created = await createAvatar(avatarEl, cfg.avatarBase || "/app/static");
+      if (disposedSession) {
+        created.dispose();
+        return;
+      }
+      avatar = created;
+      if (avatarFallback) avatarFallback.hidden = true;
+      avatar.setState(running ? "listening" : "idle");
+      if (replyAnalyser) avatar.setAnalyser(replyAnalyser);
+    } catch (err) {
+      avatar = null;
+      if (avatarFallback) avatarFallback.hidden = false;
+    }
+  }
+
+  function toggleMic() {
+    micOn = !micOn;
+    if (stream) stream.getAudioTracks().forEach((tr) => (tr.enabled = micOn));
+    renderControls();
+  }
+
+  function toggleCam() {
+    camOn = !camOn;
+    if (stream) stream.getVideoTracks().forEach((tr) => (tr.enabled = camOn));
+    renderControls();
+  }
+
+  function toggleSpk() {
+    spkOn = !spkOn;
+    if (spkGain) spkGain.gain.value = spkOn ? 1 : 0;
+    renderControls();
+  }
+
+  function swapTiles() {
+    if (!avatarTile || !selfTile) return;
+    const swapped = selfTile.classList.toggle("main");
+    selfTile.classList.toggle("small", !swapped);
+    avatarTile.classList.toggle("small", swapped);
+    avatarTile.classList.toggle("main", !swapped);
   }
 
   async function importVision() {
@@ -460,18 +604,26 @@ function createSession(root, parentElement, cfg, setStateValue) {
     if (running) return;
     showError(null);
     startBtn.disabled = true;
+    micOn = true;
+    camOn = videoOn;
+    spkOn = true;
+    if (doneEl) doneEl.hidden = true;
+    setAvatarState("connecting");
+    if (callMode) setStatus(L.call_connecting || "Connecting…");
     try {
       if (!window.isSecureContext) {
         throw new Error(L.error_insecure || "Camera needs HTTPS or localhost.");
       }
-      await ensureLandmarker();
-      setStatus(L.requesting_media || "Requesting camera and microphone…");
+      if (videoOn) await ensureLandmarker();
+      setStatus(videoOn ? (L.requesting_media || "Requesting camera and microphone…") : (L.requesting_media_voice || L.requesting_media || "Requesting microphone…"));
       stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          width: { ideal: 640 },
-          height: { ideal: 480 },
-          facingMode: "user",
-        },
+        video: videoOn
+          ? {
+              width: { ideal: 640 },
+              height: { ideal: 480 },
+              facingMode: "user",
+            }
+          : false,
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
@@ -479,8 +631,12 @@ function createSession(root, parentElement, cfg, setStateValue) {
           channelCount: 1,
         },
       });
-      video.srcObject = stream;
-      await video.play();
+      if (videoOn) {
+        video.srcObject = stream;
+        await video.play();
+      }
+      stream.getAudioTracks().forEach((tr) => (tr.enabled = micOn));
+      stream.getVideoTracks().forEach((tr) => (tr.enabled = camOn));
 
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       if (audioCtx.state === "suspended") await audioCtx.resume();
@@ -504,6 +660,14 @@ function createSession(root, parentElement, cfg, setStateValue) {
       if (callMode) {
         setCaption("");
         setStatus(L.call_listening || "Listening — just speak");
+        setAvatarState("listening");
+        if (pendingReply) {
+          const queued = pendingReply;
+          pendingReply = null;
+          setTimeout(() => {
+            if (running) playReply(queued);
+          }, 700);
+        }
       } else {
         setCaption(L.capturing || "Observing…");
       }
@@ -523,6 +687,7 @@ function createSession(root, parentElement, cfg, setStateValue) {
         showError((L.error_generic || "Observation failed.") + " " + (err && err.message ? err.message : ""));
       }
       setStatus("");
+      setAvatarState("idle");
       setRunningUI(false);
     } finally {
       startBtn.disabled = false;
@@ -611,6 +776,19 @@ function createSession(root, parentElement, cfg, setStateValue) {
 
     setFace(faceFound);
     pushWave(rms);
+    if (timerEl) timerEl.textContent = fmtClock(t - startTs);
+    if (micBtn) {
+      micBtn.style.setProperty(
+        "--lvl",
+        micOn && rms != null ? clamp(rms * 7, 0, 1).toFixed(2) : "0",
+      );
+    }
+    if (callMode && avatar) {
+      const smile =
+        smileL != null && smileR != null ? clamp((smileL + smileR) / 2 * 1.6, 0, 1) : 0;
+      avatar.setUserSmile(smile);
+      avatar.setUserSpeaking(micOn && vad.inSpeech);
+    }
     samples.push({
       t, rms, jaw, blink, pitch, yaw, roll,
       smileL, smileR, frown, brow, mouthL, mouthR,
@@ -647,6 +825,10 @@ function createSession(root, parentElement, cfg, setStateValue) {
       analyser = null;
       audioBuf = null;
     }
+    spkGain = null;
+    replyAnalyser = null;
+    if (avatar) avatar.setAnalyser(null);
+    pendingReply = null;
     pcmChunks = [];
     pcmTotal = 0;
     pcmTapOk = false;
@@ -815,11 +997,42 @@ function createSession(root, parentElement, cfg, setStateValue) {
   // line keeps the latest reply as a persistent subtitle.
   function callCaption() {
     if (replyAudio && !replyAudio.paused) {
-      setStatus(L.call_speaking || "DyadLink is speaking…");
+      setStatus(L.call_speaking || "Speaking…");
+      setAvatarState("speaking");
     } else if (vad.awaitingReply) {
       setStatus(L.call_waiting || "Sent — waiting for reply…");
+      setAvatarState("thinking");
     } else {
       setStatus(L.call_listening || "Listening — just speak");
+      setAvatarState("listening");
+    }
+  }
+
+  // Route reply audio through WebAudio: an analyser tap drives the avatar's
+  // lip-sync and a gain node implements the speaker on/off button without
+  // stopping playback (captions and mouth keep moving when muted).
+  function routeReplyAudio(el) {
+    if (!audioCtx) {
+      el.muted = !spkOn;
+      return;
+    }
+    try {
+      const src = audioCtx.createMediaElementSource(el);
+      if (!replyAnalyser) {
+        replyAnalyser = audioCtx.createAnalyser();
+        replyAnalyser.fftSize = 512;
+        replyAnalyser.smoothingTimeConstant = 0.35;
+      }
+      if (!spkGain) {
+        spkGain = audioCtx.createGain();
+        spkGain.connect(audioCtx.destination);
+      }
+      spkGain.gain.value = spkOn ? 1 : 0;
+      src.connect(replyAnalyser);
+      src.connect(spkGain);
+      if (avatar) avatar.setAnalyser(replyAnalyser);
+    } catch (err) {
+      el.muted = !spkOn;
     }
   }
 
@@ -828,7 +1041,7 @@ function createSession(root, parentElement, cfg, setStateValue) {
     vad.awaitingReply = false;
     let txt = reply.text || "";
     if (txt.length > 600) txt = `${txt.slice(0, 597)}…`;
-    setCaption(txt ? `DyadLink: ${txt}` : L.call_error || "");
+    setCaption(txt || L.call_error || "");
     if (reply.audio_b64) {
       try {
         const bin = atob(reply.audio_b64);
@@ -845,6 +1058,7 @@ function createSession(root, parentElement, cfg, setStateValue) {
         }
         replyAudio = new Audio(url);
         replyAudio._url = url;
+        routeReplyAudio(replyAudio);
         replyAudio.onended = () => {
           URL.revokeObjectURL(url);
           replyAudio = null;
@@ -868,12 +1082,10 @@ function createSession(root, parentElement, cfg, setStateValue) {
   }
 
   function applyLabels() {
-    text(startBtn, callMode ? "call_start" : "start", callMode ? "Start call" : "Start observation");
-    text(stopBtn, callMode ? "call_end" : "stop", "Stop");
     text(noteEl, "privacy_note", "Video and audio stay on this device.");
-    text(doneEl, "done_hint", "");
     text(unmuteBtn, "enable_sound", "Tap for sound");
     if (!running) text(captionEl, "idle_hint", "");
+    renderControls();
   }
 
   function update(newCfg) {
@@ -882,14 +1094,34 @@ function createSession(root, parentElement, cfg, setStateValue) {
     applyLabels();
     const reply = newCfg ? newCfg.call_reply : null;
     if (reply && reply.id != null && reply.id !== lastReplyId) {
-      playReply(reply);
+      if (running) {
+        playReply(reply);
+      } else {
+        // e.g. the opening greeting arrives while the camera permission
+        // prompt is still open — hold it until the call is live.
+        lastReplyId = reply.id;
+        pendingReply = reply;
+      }
     }
   }
 
   function finish() {
     if (!running) return;
+    const callMs = performance.now() - startTs;
+    if (replyAudio) {
+      try {
+        replyAudio.pause();
+      } catch (err) {
+        /* ignore */
+      }
+      if (replyAudio._url) URL.revokeObjectURL(replyAudio._url);
+      replyAudio = null;
+    }
     cleanupMedia();
+    setAvatarState("ended");
     const payload = computeFeatures(samples);
+    // A voice-only call never saw a face: don't report a 0% face ratio.
+    if (!videoOn) delete payload.face_ratio;
     payload.captured_at = Date.now();
     // Wall-clock id: unique across component remounts (dialog open/close,
     // language switch), so Python-side dedupe never rejects a real capture.
@@ -899,7 +1131,9 @@ function createSession(root, parentElement, cfg, setStateValue) {
     setProgress(1);
     setCaption("");
     if (doneEl) {
-      doneEl.textContent = L.done_hint || "";
+      doneEl.textContent = callMode
+        ? `${L.call_ended || "Call ended"} · ${fmtClock(callMs)}`
+        : L.done_hint || "";
       doneEl.hidden = false;
     }
     setStatus("");
@@ -1316,6 +1550,22 @@ function createSession(root, parentElement, cfg, setStateValue) {
 
   if (startBtn) startBtn.addEventListener("click", start);
   if (stopBtn) stopBtn.addEventListener("click", () => finish());
+  if (micBtn) micBtn.addEventListener("click", toggleMic);
+  if (camBtn) camBtn.addEventListener("click", toggleCam);
+  if (spkBtn) spkBtn.addEventListener("click", toggleSpk);
+  for (const tile of [selfTile, avatarTile]) {
+    if (!tile) continue;
+    const swap = () => {
+      if (tile.classList.contains("small")) swapTiles();
+    };
+    tile.addEventListener("click", swap);
+    tile.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        swap();
+      }
+    });
+  }
   if (unmuteBtn) {
     unmuteBtn.addEventListener("click", () => {
       if (audioCtx && audioCtx.state === "suspended") {
@@ -1329,6 +1579,9 @@ function createSession(root, parentElement, cfg, setStateValue) {
   }
   window.addEventListener("pagehide", cleanupMedia);
 
+  applyLabels();
+  initAvatar();
+
   // ChatGPT-style inline capture: the host page can request an immediate
   // start (e.g. from a camera button) by passing data.autostart.
   if (cfg.autostart) {
@@ -1340,6 +1593,7 @@ function createSession(root, parentElement, cfg, setStateValue) {
   const session = {
     update,
     cleanup: () => {
+      disposedSession = true;
       window.removeEventListener("pagehide", cleanupMedia);
       if (replyAudio) {
         try {
@@ -1351,6 +1605,10 @@ function createSession(root, parentElement, cfg, setStateValue) {
         replyAudio = null;
       }
       cleanupMedia();
+      if (avatar) {
+        avatar.dispose();
+        avatar = null;
+      }
       if (landmarker && typeof landmarker.close === "function") {
         try {
           landmarker.close();
@@ -1375,5 +1633,8 @@ export default function DyadLinkVisionObserver(component) {
   }
   const session = createSession(root, parentElement, cfg, component.setStateValue);
   root.__dlvSession = session;
+  // Process the initial payload too: the opening greeting rides along with
+  // the first render, and update() only runs by itself on later data pushes.
+  session.update(cfg);
   return session.cleanup;
 }

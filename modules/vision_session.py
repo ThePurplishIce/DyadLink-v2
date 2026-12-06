@@ -31,7 +31,11 @@ def _append_chat_note(cleaned: dict[str, Any]) -> None:
     messages.append(
         {
             "role": "assistant",
-            "content": tr("vision_chat_note"),
+            "content": tr(
+                "vision_chat_note"
+                if cleaned.get("face_ratio") is not None
+                else "voice_chat_note"
+            ),
             "mode": "vision-note",
             "ui_only": True,
             "vision_capture_id": capture_id,

@@ -1,0 +1,9 @@
+{
+  "name": "dyadlink-avatar-vendor",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": { "build": "esbuild entry.js --bundle --format=esm --minify --target=es2020 --legal-comments=linked --outfile=avatar-vendor.js" },
+  "dependencies": { "three": "0.180.0", "@pixiv/three-vrm": "3.5.5" },
+  "devDependencies": { "esbuild": "0.25.12" }
+}

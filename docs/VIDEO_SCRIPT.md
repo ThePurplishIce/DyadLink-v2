@@ -27,7 +27,7 @@ in one line (banner appears for crisis language).
 > "With consent, a short voice note is analysed on-device — pauses and pitch
 > variability, computed with NumPy. The audio itself is never stored."
 
-Show: `st.bottom.audio_input` record → transcript review → observation
+Show: 📞 voice call → speak a turn → ASR → spoken reply → observation
 drawer speech metrics.
 
 ## 1:35–2:15 — Multimodal observation (the new part)

@@ -56,24 +56,17 @@ MOCK_QUESTION_KEYS = (
 SUMMARY_BUTTON_AFTER_TURNS = 4
 INFORMANT_REPORT_INTERVAL = 5
 
-# Stretch the camera button to the same height as the mic audio input in
-# the bottom bar. The keyed container gives CSS a stable hook; flex rules
-# cascade down through .stElementContainer wrappers to the <button> so it
-# fills the (taller) audio column.
-# The mic audio input's content height is the theme constant
-# sizes.largestElementHeight = 4.25rem (68px). Set the camera button to
-# exactly that height and centre it — deterministic instead of chasing
-# Streamlit's shifting wrapper divs.
+# Two large call buttons sit above the chat input (voice call / video call).
 _BOTTOM_BAR_CSS = """
 <style>
-.stBottom .stHorizontalBlock,
-[data-testid="stBottom"] .stHorizontalBlock { align-items: stretch !important; }
-.stColumn:has(.st-key-cam_button_fill) {
-  display: flex !important; flex-direction: column !important;
-  justify-content: center !important;
+.st-key-call_buttons .stButton button {
+  min-height: 3.4rem !important; font-size: 1.12rem !important;
 }
-.st-key-cam_button_fill .stButton button {
-  height: 4.25rem !important; width: 100% !important;
+.st-key-call_buttons [data-testid="stHorizontalBlock"] {
+  flex-direction: row !important; flex-wrap: nowrap !important;
+}
+.st-key-call_buttons [data-testid="stColumn"] {
+  min-width: 0 !important; flex: 1 1 0 !important; width: auto !important;
 }
 </style>
 """
@@ -83,14 +76,11 @@ def _initialize_state() -> None:
     st.session_state.setdefault("chat_messages", [])
     st.session_state.setdefault("user_turns", 0)
     st.session_state["chat_completed"] = False
-    st.session_state.setdefault("pending_transcript", None)
     st.session_state.setdefault("pending_speech_ms", None)
     st.session_state.setdefault("empathy_turns_left", 0)
     st.session_state.setdefault("input_error", None)
-    st.session_state.setdefault("transcript_revision", 0)
     st.session_state.setdefault("deepseek_usage_tokens", 0)
     st.session_state.setdefault("asr_duration_ms", 0)
-    st.session_state.setdefault("audio_input_revision", 0)
     st.session_state.setdefault("tts_autoplay_pending", None)
     st.session_state.setdefault("informant_report", None)
     st.session_state.setdefault("informant_report_turn", 0)
@@ -102,27 +92,17 @@ def _reset_conversation() -> None:
     st.session_state["chat_messages"] = []
     st.session_state["user_turns"] = 0
     st.session_state["chat_completed"] = False
-    st.session_state["pending_transcript"] = None
     st.session_state["pending_speech_ms"] = None
     st.session_state["empathy_turns_left"] = 0
     st.session_state["input_error"] = None
-    st.session_state["transcript_revision"] += 1
     st.session_state["deepseek_usage_tokens"] = 0
     st.session_state["asr_duration_ms"] = 0
-    st.session_state["audio_input_revision"] += 1
     st.session_state.pop("tts_audio_cache", None)
     st.session_state["tts_autoplay_pending"] = None
     st.session_state["informant_report"] = None
     st.session_state["informant_report_turn"] = 0
     st.session_state.pop("call_reply", None)
     reset_observation_state()
-
-
-def _clear_inactive_transcript_fields() -> None:
-    if st.session_state["pending_transcript"] is None:
-        for key in list(st.session_state.keys()):
-            if key.startswith("pending_transcript_edit_"):
-                st.session_state.pop(key, None)
 
 
 def _synchronize_mode(live_enabled: bool) -> None:
@@ -501,9 +481,7 @@ def _render_topic_card(api_key: str | None, live_enabled: bool) -> None:
         return
     index = date.today().toordinal() % len(topics)
     with st.container(border=True):
-        st.markdown(
-            f"**{escape(tr('topic_card_title'))}** — {escape(topics[index])}"
-        )
+        st.markdown(f"**{escape(topics[index])}**")
         if st.button(
             tr("topic_start"),
             key="topic_card_start",
@@ -604,54 +582,6 @@ def _autoplay_assistant_message(
         st.warning(tr("tts_error"))
 
 
-def _render_transcript_review() -> None:
-    pending_transcript = st.session_state.get("pending_transcript")
-    if pending_transcript is None:
-        return
-    transcript_key = (
-        f"pending_transcript_edit_{st.session_state['transcript_revision']}"
-    )
-
-    with st.container(border=True):
-        st.markdown(f"### {tr('transcript_title')}")
-        st.caption(tr("transcript_help"))
-        with st.form("voice_transcript_review"):
-            edited_transcript = st.text_area(
-                tr("transcript_label"),
-                value=pending_transcript,
-                height=130,
-                max_chars=1500,
-                key=transcript_key,
-            )
-            send_column, cancel_column = st.columns(2, gap="small")
-            with send_column:
-                send_transcript = st.form_submit_button(
-                    tr("send"),
-                    type="primary",
-                    width="stretch",
-                )
-            with cancel_column:
-                cancel_transcript = st.form_submit_button(
-                    tr("cancel"),
-                    width="stretch",
-                )
-
-    if send_transcript:
-        api_key = get_api_key()
-        live_enabled = bool(api_key and st.session_state.get(CONSENT_SESSION_KEY))
-        st.session_state["pending_transcript"] = None
-        speech_ms = st.session_state.pop("pending_speech_ms", None)
-        _append_user_message(edited_transcript, api_key, live_enabled)
-        _attach_speech_metric(edited_transcript, speech_ms)
-        st.rerun()
-    if cancel_transcript:
-        st.session_state["pending_transcript"] = None
-        st.session_state["pending_speech_ms"] = None
-        st.session_state.pop("pending_vocal", None)
-        st.session_state["transcript_revision"] += 1
-        st.rerun()
-
-
 _VOCAL_BASELINE_KEYS = (
     "pause_per_min",
     "mean_pause_s",
@@ -709,6 +639,26 @@ def _call_reply_payload(
             else None
         ),
     }
+
+
+def _prepare_call_greeting() -> None:
+    """Synthesise the companion's pick-up greeting before the dialog opens.
+
+    Runs in the button-click pass so the greeting rides along with the
+    component's very first render. Doing this inside the dialog instead
+    needs a mid-pass rerun, which remounts the not-yet-established
+    component (double getUserMedia, flickering mic/camera light).
+    """
+    language = get_speech_language()
+    text = tr("call_greeting_yue" if language == "yue" else "call_greeting")
+    audio = None
+    try:
+        audio = synthesize_speech(text, get_tts_voice(language))
+    except TTSError:
+        pass
+    st.session_state["call_reply"] = _call_reply_payload(
+        f"greeting-{int(time.time() * 1000)}", text, audio
+    )
 
 
 def _handle_call_utterance(
@@ -813,7 +763,7 @@ def _vision_dialog_body() -> None:
     rerun this body — captures and call turns are handled without touching
     the page.
     """
-    st.caption(tr("call_dialog_hint"))
+    voice_only = st.session_state.get("call_kind") == "voice"
     vision_error = st.session_state.pop("vision_error", None)
     if vision_error == "too_short":
         st.warning(tr("mm_error_too_short"))
@@ -825,8 +775,9 @@ def _vision_dialog_body() -> None:
     )
     res = mount_vision_observer(
         autostart=True,
-        key="vision_dialog_capture",
+        key="vision_dialog_voice" if voice_only else "vision_dialog_capture",
         mode="call",
+        video=not voice_only,
         call_reply=st.session_state.get("call_reply"),
     )
     capture = record_result(res)
@@ -861,16 +812,13 @@ def main() -> None:
     st.markdown(_BOTTOM_BAR_CSS, unsafe_allow_html=True)
 
     st.markdown(
-        f'<h1 class="page-title">{tr("home_title")}</h1>'
-        f'<p class="conversation-copy">{tr("home_intro")}</p>'
-        f'<p class="conversation-copy">{tr("conversation_purpose")}</p>',
+        f'<h1 class="page-title">{tr("home_title")}</h1>',
         unsafe_allow_html=True,
     )
     if not api_key:
         st.info(f"{tr('local_mode')} {tr('local_voice_off')}")
 
     _synchronize_mode(live_enabled)
-    _clear_inactive_transcript_fields()
     mode_notice = st.session_state.pop("mode_notice", None)
     if mode_notice:
         st.info(mode_notice)
@@ -891,12 +839,8 @@ def main() -> None:
     _render_topic_card(api_key, live_enabled)
     with conversation:
         _render_conversation(api_key, live_enabled)
-    _render_transcript_review()
 
-    if (
-        st.session_state["user_turns"] >= SUMMARY_BUTTON_AFTER_TURNS
-        and st.session_state["pending_transcript"] is None
-    ):
+    if st.session_state["user_turns"] >= SUMMARY_BUTTON_AFTER_TURNS:
         if st.button(
             tr("summary_button"),
             type="primary",
@@ -928,75 +872,48 @@ def main() -> None:
     with st.container(key="observation_drawer"):
         render_observation_panel()
 
-    audio_disabled = (
-        not live_enabled
-        or st.session_state["pending_transcript"] is not None
-    )
     with st.bottom:
-        camera_column, mic_column = st.columns([1, 9], gap="small")
-        with camera_column:
-            with st.container(key="cam_button_fill"):
-                camera_clicked = st.button(
-                    tr("cam_button"),
-                    key="vision_frame_toggle",
-                    icon=":material/videocam:",
+        with st.container(key="call_buttons"):
+            voice_column, video_column = st.columns(2, gap="small")
+            with voice_column:
+                voice_clicked = st.button(
+                    tr("voice_call_button"),
+                    key="voice_call_button",
+                    disabled=not live_enabled,
+                    help=None if live_enabled else tr("call_needs_key"),
                     width="stretch",
                 )
-        with mic_column:
-            recording = st.audio_input(
-                label=tr("mic_speak" if live_enabled else "mic_disabled"),
-                sample_rate=16000,
-                key=f"voice_recording_{st.session_state['audio_input_revision']}",
-                disabled=audio_disabled,
-                label_visibility="collapsed",
-                width="stretch",
-            )
-    if camera_clicked:
-        st.session_state["vision_frame_open"] = not st.session_state.get(
-            "vision_frame_open", False
-        )
-        if st.session_state["vision_frame_open"]:
-            # Fresh call session — drop any stale reply/capture flag so an
-            # old reply never replays inside the new frame.
-            st.session_state.pop("call_reply", None)
-            st.session_state.pop("vision_dialog_capture_done", None)
+            with video_column:
+                video_clicked = st.button(
+                    tr("video_call_button"),
+                    key="video_call_button",
+                    width="stretch",
+                )
+    if voice_clicked or video_clicked:
+        # Fresh call session — drop any stale reply/capture flag so an old
+        # reply never replays inside the new frame.
+        st.session_state["call_kind"] = "voice" if voice_clicked else "video"
+        st.session_state["vision_frame_open"] = True
+        st.session_state.pop("call_reply", None)
+        st.session_state.pop("vision_dialog_capture_done", None)
+        if live_enabled:
+            _prepare_call_greeting()
 
+    is_voice_call = st.session_state.get("call_kind") == "voice"
     vision_dialog = st.dialog(
-        tr("vision_dialog_title"),
+        tr("voice_dialog_title" if is_voice_call else "vision_dialog_title"),
         width="large",
         dismissible=True,
-        icon=":material/videocam:",
+        icon=":material/call:" if is_voice_call else ":material/videocam:",
         on_dismiss=_close_vision_frame,
     )(_vision_dialog_body)
     if st.session_state.get("vision_frame_open"):
         vision_dialog()
 
-    if recording is not None:
-        st.session_state["audio_input_revision"] += 1
-        if live_enabled and api_key:
-            try:
-                with st.spinner(tr("transcribing")):
-                    transcription = transcribe_audio(recording.getvalue(), api_key)
-                st.session_state["asr_duration_ms"] += transcription.duration_ms
-                st.session_state["pending_speech_ms"] = transcription.duration_ms
-                st.session_state["pending_vocal"] = analyze_wav(
-                    recording.getvalue()
-                )
-                st.session_state["transcript_revision"] += 1
-                st.session_state["pending_transcript"] = transcription.text
-            except DeepSeekBudgetExceeded:
-                st.session_state["input_error"] = tr("budget_fallback")
-            except DeepSeekServiceError as error:
-                st.session_state["input_error"] = localize_service_error(str(error))
-        else:
-            st.session_state["input_error"] = tr("local_voice_off")
-        st.rerun()
-
     submission = st.chat_input(
         tr("chat_placeholder"),
         key="conversation_input",
         max_chars=1500,
-        disabled=st.session_state["pending_transcript"] is not None,
     )
 
     if submission and submission.strip():

@@ -79,30 +79,68 @@ pruned to 26 h retention / 2000 tokens. `0` disables a guard.
   bounds before anything is stored — defence in depth, not a security
   boundary (the component is first-party).
 
-### Video-call mode (`mode="call"`)
+### Call mode (`mode="call"`)
 
-The chat-page camera dialog mounts the same component in call mode, which
-adds a turn-based conversation loop on top of the observation pipeline:
+The chat-page bottom bar has two call buttons: 📞 voice call (audio-only,
+`video=false` — no camera, no face model, the avatar is the whole picture)
+and 📷 video call. Both mount the same component in call mode inside a
+dialog, which adds a turn-based conversation loop on top of the observation
+pipeline:
 
 - An `AudioWorkletNode` taps the mic stream (post-AEC) into a 20 s rolling
   PCM buffer; an energy VAD (adaptive noise floor, 350 ms speech onset,
-  900 ms endpoint, 15 s cap) detects utterance boundaries.
+  700 ms endpoint, 15 s cap) detects utterance boundaries; sustained speech
+  (500 ms) while the reply plays interrupts it (barge-in).
 - Each finished utterance is resampled to 16 kHz WAV, base64-encoded and
   emitted via `setStateValue("utterance", …)` — the **only** path where
-  audio leaves the device, and only after consent, exactly like the mic
-  button flow.
+  audio leaves the device, and only after consent.
 - `home._handle_call_utterance` transcribes via DeepSeek ASR, then routes
   the text through the *same* `_append_user_message` pipeline as typed
   input — crisis, medical and scope guards all apply. The assistant reply
   is synthesised with Edge TTS and returned through `data.call_reply`;
-  the component plays it and resumes listening (VAD is muted while the
-  reply plays to avoid echo turns).
+  the component plays it and resumes listening.
+- On pickup the companion speaks one short greeting through the same
+  `call_reply` channel. It is synthesised in the button-click pass
+  (`home._prepare_call_greeting`) so it rides along with the component's
+  very first render — synthesising inside the dialog would need a mid-pass
+  rerun, which remounts the not-yet-established component (double
+  `getUserMedia`, flickering mic/camera light). The client queues the reply
+  until the call is live.
 - Component sessions are keyed on the `.dlv` DOM node
   (`root.__dlvSession`), because Streamlit re-invokes the component
   function whenever `data` changes; this keeps camera/listeners alive
   across reply updates instead of restarting capture.
 
+### Call frame and 3D avatar
+
+The call frame is laid out like a video-call app: the avatar is the "remote"
+tile, the user's self-view floats in the corner (click either tile to swap),
+and a control bar offers mic mute, camera off, speaker off and hang-up with a
+call timer and live subtitles. The toggles act on real resources — mic/camera
+buttons flip `MediaStreamTrack.enabled`, the speaker button sets a `GainNode`
+that all reply audio is routed through.
+
+`components/vision/avatar.js` loads a VRM character ("AvatarSample_E" by the
+VRoid Project, CC0 — see `static/AVATAR_LICENSE.md`) with three.js +
+`@pixiv/three-vrm`. Both the model (`static/avatar.vrm`, 5.4 MB after
+`tools/optimize_vrm.py`) and a single bundled runtime
+(`static/avatar-vendor.js`, built from `components/vision/vendor/`) are served
+by the app itself through `server.enableStaticServing` (`.streamlit/config.toml`),
+so nothing is fetched from a CDN at runtime.
+
+Reply audio is routed through an `AnalyserNode` that drives lip-sync
+(amplitude → mouth opening, spectral centroid → `ih/ee` vs `ou/oh` visemes);
+the call state machine (connecting / listening / thinking / speaking / ended)
+drives gaze (VRM `lookAt`), head/neck pose, nods, blink and the `happy` /
+`relaxed` / `Surprised` expressions, and the avatar gently mirrors the user's
+smile. `avatar.js` is concatenated in front of `main.js` by
+`vision_component._load_js()`; if WebGL or the model is unavailable a 2D badge
+replaces it.
+
 ## Known limitations
+
+- The avatar needs `server.enableStaticServing = true` and the `static/`
+  folder deployed with the app; otherwise the 2D badge fallback is shown.
 
 - MediaPipe CDN + model download requires network access to jsdelivr/unpkg
   and `storage.googleapis.com` — a mainland-China reachability risk; the

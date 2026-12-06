@@ -24,12 +24,12 @@ Multimodal track, provisional).*
 | Safety scope guard: deterministic layer for code syntax & injection + semantic guard via NVIDIA NIM (`nvidia/nemotron-3.5-lightning-30b-a3b`, ~10k req/day free) — fails open when unavailable | ✅ working |
 | Medical-safety pre-filter + crisis-language override with support banner | ✅ working |
 | Speech acoustics from WAV (pauses, pitch variability) — NumPy only, no raw audio retained | ✅ working |
-| Browser-side multimodal observation (MediaPipe Face Landmarker, camera+mic analysed on-device; ~30 aggregate metrics grouped into fluency / psychomotor / affect / alertness domains, only numbers returned) — camera dialog on the chat page, results shown in the observation drawer | ✅ implemented — **experimental, needs real-device verification** |
-| Video-call mode in the camera dialog: speak → auto-pause → DeepSeek ASR → guarded reply → spoken answer in-frame | ✅ implemented — turn-based (not token-streamed); VAD + WAV upload |
+| Browser-side multimodal observation (MediaPipe Face Landmarker, camera+mic analysed on-device; ~30 aggregate metrics grouped into fluency / psychomotor / affect / alertness domains, only numbers returned) — video-call dialog on the chat page, results shown in the observation drawer | ✅ implemented — **experimental, needs real-device verification** |
+| Voice (📞) and video (📷) calls from the home bottom bar, styled like a video-call app: 3D VRM companion avatar (three.js + three-vrm, CC0 model served locally, lip-synced to the spoken reply), floating self-view (click to swap), round mic / camera / speaker / hang-up controls, call timer, live subtitles; speak → auto-pause → DeepSeek ASR → guarded reply → spoken answer | ✅ implemented — turn-based voice loop with barge-in (typed chat replies are token-streamed); VAD + WAV upload; voice calls are audio-only (no camera, avatar-centred); avatar needs WebGL and `server.enableStaticServing` (falls back to a 2D badge) |
 | Personal longitudinal baseline: EWMA z-scores vs *your own* past sessions | ✅ working |
 | API budget guard: per-minute rate, per-session daily cap, server-wide daily token budget with local fallback | ✅ working |
 | Token-keyed bounded persistence (messages, consent, feature samples) | ✅ working |
-| Four UI languages: Cantonese, Mainland Mandarin, Taiwan Mandarin, English | ✅ working |
+| Four UI languages: Mainland Mandarin (Simplified, default), Cantonese, Taiwan Mandarin, English | ✅ working |
 | Research dashboard: plain-language progress + collapsed academic detail | ✅ working |
 
 Planned / not yet verified: MediaPipe capture quality on real devices,

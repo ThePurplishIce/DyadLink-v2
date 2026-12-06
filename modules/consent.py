@@ -18,9 +18,7 @@ def _clear_conversation_state() -> None:
         "chat_messages",
         "user_turns",
         "chat_completed",
-        "pending_transcript",
         "input_error",
-        "transcript_revision",
         "deepseek_usage_tokens",
         "asr_duration_ms",
         "tts_audio_cache",
@@ -40,9 +38,6 @@ def _clear_conversation_state() -> None:
     )
     for key in keys:
         st.session_state.pop(key, None)
-    for key in list(st.session_state.keys()):
-        if key.startswith("pending_transcript_edit_"):
-            st.session_state.pop(key, None)
 
 
 def _render_exit_screen() -> None:
@@ -117,11 +112,9 @@ def render_required_consent() -> None:
             unsafe_allow_html=True,
         )
         st.markdown(
-            f"- {tr('consent_reflection')}\n"
-            f"- {tr('consent_session')}\n"
-            f"- {tr('consent_local')}\n"
-            f"- {tr('consent_observation')}\n"
-            f"- {tr('consent_vision')}"
+            f"- {tr('consent_point_ai')}\n"
+            f"- {tr('consent_point_camera')}\n"
+            f"- {tr('consent_point_control')}"
         )
         st.markdown(
             f"[DeepSeek {tr('privacy_link')}](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-privacy-policy.html)"

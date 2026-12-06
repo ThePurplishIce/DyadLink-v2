@@ -37,8 +37,7 @@ def main() -> None:
     render_brand(tr("history_brand"))
 
     st.markdown(
-        f'<h1 class="page-title">{tr("history_title")}</h1>'
-        f'<p class="conversation-copy">{tr("history_intro")}</p>',
+        f'<h1 class="page-title">{tr("history_title")}</h1>',
         unsafe_allow_html=True,
     )
 

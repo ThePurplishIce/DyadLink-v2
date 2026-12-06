@@ -7,3 +7,7 @@ textColor = "#18344A"
 
 [client]
 toolbarMode = "minimal"
+
+[server]
+# Serves ./static (3D avatar model + local three.js bundle) at /app/static/
+enableStaticServing = true
