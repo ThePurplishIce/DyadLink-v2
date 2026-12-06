@@ -93,7 +93,7 @@ pipeline:
 
 - An `AudioWorkletNode` taps the mic stream (post-AEC) into a 20 s rolling
   PCM buffer; an energy VAD (adaptive noise floor, 350 ms speech onset,
-  2 s endpoint, 15 s cap) detects utterance boundaries; sustained speech
+  1 s endpoint, 15 s cap) detects utterance boundaries; sustained speech
   (500 ms) while the reply plays interrupts it (barge-in).
 - Each finished utterance is resampled to 16 kHz WAV, base64-encoded and
   emitted via `setStateValue("utterance", …)` — the **only** path where
