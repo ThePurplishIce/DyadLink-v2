@@ -71,11 +71,11 @@ def _env_float(name: str, default: float) -> float:
 
 def _config() -> dict[str, float]:
     return {
-        "per_minute": _env_int("DYADLINK_RATE_PER_MINUTE", 12),
-        "min_interval": _env_float("DYADLINK_MIN_INTERVAL_SECONDS", 1.5),
-        "session_daily": _env_int("DYADLINK_SESSION_CALLS_PER_DAY", 300),
-        "daily_token_budget": _env_int("DYADLINK_DAILY_TOKEN_BUDGET", 500000),
-        "global_daily_calls": _env_int("DYADLINK_GLOBAL_CALLS_PER_DAY", 5000),
+        "per_minute": _env_int("DYADLINK_RATE_PER_MINUTE", 0),
+        "min_interval": _env_float("DYADLINK_MIN_INTERVAL_SECONDS", 0),
+        "session_daily": _env_int("DYADLINK_SESSION_CALLS_PER_DAY", 0),
+        "daily_token_budget": _env_int("DYADLINK_DAILY_TOKEN_BUDGET", 0),
+        "global_daily_calls": _env_int("DYADLINK_GLOBAL_CALLS_PER_DAY", 0),
     }
 
 
@@ -195,11 +195,21 @@ def check_allowed(token: str | None = None) -> None:
             global_today.get("tokens", 0) >= cfg["daily_token_budget"]
         ):
             raise BudgetExceededError("global_budget")
+        # All guards passed — record the call *start* in the sliding window.
+        # Start-to-start spacing lets one conversation turn chain several API
+        # calls (ASR, then reply): the gap between their starts naturally
+        # includes the first call's own duration. Recording at completion time
+        # instead made the follow-up call look like a rapid-fire violation.
+        calls.append(now)
         _save(store)
 
 
 def record_call(token: str | None = None, total_tokens: int = 0) -> None:
-    """Account for one finished API call (call it after success only)."""
+    """Account for one finished API call (call it after success only).
+
+    The sliding-window rate guards already counted the attempt in
+    ``check_allowed``; this adds the daily call count and token spend.
+    """
     token = token or current_token()
     now = time.time()
     tokens = total_tokens if type(total_tokens) is int and total_tokens > 0 else 0
@@ -208,7 +218,6 @@ def record_call(token: str | None = None, total_tokens: int = 0) -> None:
         store = _load()
         _prune(store, now)
         record = _token_record(store, token, now)
-        record["calls"].append(now)
         today = record["days"][_today()]
         today["calls"] = today.get("calls", 0) + 1
         today["tokens"] = today.get("tokens", 0) + tokens

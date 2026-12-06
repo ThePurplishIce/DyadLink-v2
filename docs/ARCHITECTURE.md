@@ -57,9 +57,13 @@ Two layers, both keyed by the `?c=` token unless noted:
    room of judges cannot burn the DeepSeek key.
 
 State is a small JSON file in the temp dir (same pattern as `session_store`),
-pruned to 26 h retention / 2000 tokens. `0` disables a guard.
-`DeepSeekBudgetExceeded` is caught in `home.py` and surfaced as the
-`budget_fallback` message — the app degrades to local mode rather than erroring.
+pruned to 26 h retention / 2000 tokens. `0` disables a guard — and **all
+guards default to 0** (unlimited); operators opt back in via the `DYADLINK_*`
+env vars. Rate guards count call *starts* (recorded in `check_allowed`), so
+one conversation turn can chain ASR → reply without the follow-up being
+rejected as rapid-fire. `DeepSeekBudgetExceeded` is caught in `home.py` and
+surfaced as the `budget_fallback` message — the app degrades to local mode
+rather than erroring.
 
 ## Multimodal capture (`components/vision/main.js`)
 

@@ -103,4 +103,10 @@ def test_avatar_js_uses_local_assets_not_a_cdn() -> None:
     source = (JS_DIR / "avatar.js").read_text(encoding="utf-8")
     assert "cdn.jsdelivr" not in source and "unpkg.com" not in source
     assert "avatar-vendor.js" in source and "avatar.vrm" in source
-    assert vision_component._avatar_base().endswith("/app/static")
+    # The base must stay RELATIVE: the component resolves it against its own
+    # document URL, which is what carries Streamlit Community Cloud's "/~/+/"
+    # mount prefix — a root-absolute path bypasses it and hits an auth redirect.
+    base = vision_component._avatar_base()
+    assert base == "app/static"
+    assert not base.startswith("/")
+    assert "document.baseURI" in source

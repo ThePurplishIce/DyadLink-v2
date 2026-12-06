@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 from modules import rate_limit
@@ -49,10 +51,28 @@ def test_global_daily_call_cap(store, monkeypatch) -> None:
 def test_min_interval_guard(store, monkeypatch) -> None:
     monkeypatch.setenv("DYADLINK_MIN_INTERVAL_SECONDS", "3600")
     rate_limit.set_current_token("visitor-5")
-    rate_limit.record_call()
+    rate_limit.check_allowed()  # passing the gate records the call start
     with pytest.raises(rate_limit.BudgetExceededError) as exc:
         rate_limit.check_allowed()
     assert exc.value.reason == "interval"
+
+
+def test_chained_calls_within_one_turn_are_not_rejected(store, monkeypatch) -> None:
+    """Voice-call regression: a turn chains ASR -> reply. The reply's budget
+    check runs right after ASR *finished*; spacing must be measured from call
+    *starts* (which include the ASR call's own duration), or every voice reply
+    is falsely rejected as rapid-fire."""
+    monkeypatch.setenv("DYADLINK_MIN_INTERVAL_SECONDS", "1.5")
+    rate_limit.set_current_token("visitor-chain")
+    rate_limit.check_allowed()  # ASR starts
+    # ASR takes ~2s; advance the clock to when it finishes and the reply
+    # is about to start. The reply check runs only moments after the ASR
+    # completion was recorded — but start-to-start spacing is 2s, over the
+    # 1.5s interval, so it must pass.
+    real_time = time.time()
+    monkeypatch.setattr(rate_limit.time, "time", lambda: real_time + 2.0)
+    rate_limit.record_call()  # ASR finishes
+    rate_limit.check_allowed()  # reply starts — must not raise
 
 
 def test_token_isolation(store, monkeypatch) -> None:

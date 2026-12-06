@@ -14,9 +14,17 @@
 //   setUserSmile(0..1)     — gently mirrors the user's smile
 //   setAnalyser(node)      — reply-audio analyser; drives lip-sync
 
+// Resolve the app-relative asset path against the component document's own
+// URL (which carries any mount prefix, e.g. Streamlit Cloud's "/~/+/").
+// document.baseURI also survives srcdoc iframes, unlike location.
+function avatarAssetUrl(base, name) {
+  const root = new URL("./", document.baseURI || window.location.href);
+  return new URL(`${base}/${name}`, root).href;
+}
+
 function loadAvatarVendor(base) {
   if (!window.__dlAvatarVendorP) {
-    const url = new URL(`${base}/avatar-vendor.js`, window.location.origin).href;
+    const url = avatarAssetUrl(base, "avatar-vendor.js");
     window.__dlAvatarVendorP = import(url);
     window.__dlAvatarVendorP.catch(() => {
       window.__dlAvatarVendorP = null;
@@ -46,7 +54,7 @@ async function createAvatar(mount, base) {
 
   const loader = new GLTFLoader();
   loader.register((parser) => new VRMLoaderPlugin(parser));
-  const modelUrl = new URL(`${base}/avatar.vrm`, window.location.origin).href;
+  const modelUrl = avatarAssetUrl(base, "avatar.vrm");
   const gltf = await loader.loadAsync(modelUrl);
   const vrm = gltf.userData.vrm;
   if (!vrm) throw new Error("not_a_vrm");

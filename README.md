@@ -27,7 +27,7 @@ Multimodal track, provisional).*
 | Browser-side multimodal observation (MediaPipe Face Landmarker, camera+mic analysed on-device; ~30 aggregate metrics grouped into fluency / psychomotor / affect / alertness domains, only numbers returned) — video-call dialog on the chat page, results shown in the observation drawer | ✅ implemented — **experimental, needs real-device verification** |
 | Voice (📞) and video (📷) calls from the home bottom bar, styled like a video-call app: 3D VRM companion avatar (three.js + three-vrm, CC0 model served locally, lip-synced to the spoken reply), floating self-view (click to swap), round mic / camera / speaker / hang-up controls, call timer, live subtitles; speak → auto-pause → DeepSeek ASR → guarded reply → spoken answer | ✅ implemented — turn-based voice loop with barge-in (typed chat replies are token-streamed); VAD + WAV upload; voice calls are audio-only (no camera, avatar-centred); avatar needs WebGL and `server.enableStaticServing` (falls back to a 2D badge) |
 | Personal longitudinal baseline: EWMA z-scores vs *your own* past sessions | ✅ working |
-| API budget guard: per-minute rate, per-session daily cap, server-wide daily token budget with local fallback | ✅ working |
+| API budget guard: per-minute rate, per-session daily cap, server-wide daily token budget with local fallback | ✅ working — **all limits OFF by default**, opt in via env vars |
 | Token-keyed bounded persistence (messages, consent, feature samples) | ✅ working |
 | Four UI languages: Mainland Mandarin (Simplified, default), Cantonese, Taiwan Mandarin, English | ✅ working |
 | Research dashboard: plain-language progress + collapsed academic detail | ✅ working |
@@ -60,7 +60,7 @@ See [`.env.example`](.env.example). Key variables:
 - `NVIDIA_API_KEY` — semantic scope-guard calls to `nvidia/nemotron-3.5-lightning-30b-a3b` on build.nvidia.com NIM (~40 rpm / ~10k req/day free tier).
 - `GUARD_API_KEY` / `GUARD_BASE_URL` / `GUARD_MODEL` — point the guard at another OpenAI-compatible endpoint instead. All optional — without any key the deterministic layer still blocks code syntax/injection and ambiguous messages fail open.
 - `DYADLINK_RATE_PER_MINUTE`, `DYADLINK_SESSION_CALLS_PER_DAY` — per-visitor caps.
-- `DYADLINK_DAILY_TOKEN_BUDGET`, `DYADLINK_GLOBAL_CALLS_PER_DAY` — server-wide caps so judge traffic cannot exhaust the key. When a cap trips, visitors get a polite local-fallback message (`budget_fallback`).
+- `DYADLINK_DAILY_TOKEN_BUDGET`, `DYADLINK_GLOBAL_CALLS_PER_DAY` — server-wide caps so visitor traffic cannot exhaust the key. All caps default to `0` (off); when a configured cap trips, visitors get a polite local-fallback message (`budget_fallback`).
 
 ## Architecture
 

@@ -449,9 +449,15 @@ def _component_strings() -> dict[str, str]:
 
 
 def _avatar_base() -> str:
-    """Root-relative URL of the app's ``static/`` folder (avatar model + bundle)."""
-    prefix = str(st.get_option("server.baseUrlPath") or "").strip("/")
-    return f"/{prefix}/app/static" if prefix else "/app/static"
+    """App-relative path of the ``static/`` folder (avatar model + bundle).
+
+    Deliberately *relative* — the component resolves it against its own
+    document URL, which keeps it correct at the local root (``/``), under a
+    self-hosted ``baseUrlPath`` and under Streamlit Community Cloud's
+    ``/~/+/`` mount prefix. A root-absolute ``/app/static`` path bypasses the
+    mount prefix on Community Cloud and hits an auth redirect there.
+    """
+    return "app/static"
 
 
 def mount_vision_observer(
