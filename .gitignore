@@ -11,8 +11,14 @@ build/
 node_modules/
 .DS_Store
 Thumbs.db
+docs/screenshots/
 
 # Private planning docs — keep local, never push.
 MEGA_PLAN.md
 DyadLink_Proposal*.docx
 DyadLink_Pitch.pptx
+# Competition submission doc (kept local)
+PRODUCT_PROPOSAL.md
+cover.png
+cover_small.png
+icon.png

@@ -81,6 +81,35 @@ def render_global_styles() -> None:
             padding: 1.3rem 1.5rem 5.5rem;
         }
 
+        /* hide streamlit chrome: cloud toolbar, hamburger, footer, decoration */
+        [data-testid="stToolbar"],
+        [data-testid="stDecoration"],
+        [data-testid="stMainMenu"],
+        footer,
+        .stDeployButton {
+            display: none !important;
+            visibility: hidden !important;
+        }
+
+        /* rounded friendly buttons with gentle lift */
+        .stApp button[kind="secondary"],
+        .stApp button[kind="primary"],
+        .stApp [data-testid="stBaseButton-secondary"],
+        .stApp [data-testid="stBaseButton-primary"] {
+            border-radius: 1.1rem !important;
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+        }
+        .stApp [data-testid="stBaseButton-secondary"]:hover,
+        .stApp [data-testid="stBaseButton-primary"]:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(22, 138, 120, 0.18);
+        }
+
+        /* chat input: softer pill */
+        div[data-testid="stChatInput"] {
+            border-radius: 1.4rem !important;
+        }
+
         header[data-testid="stHeader"] {
             background: transparent;
         }
