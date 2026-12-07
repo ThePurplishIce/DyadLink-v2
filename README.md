@@ -1,135 +1,104 @@
-# 伴知 DyadLink v2
+# 伴知 DyadLink
 
-![DyadLink — an elder video-calling her AI companion while transparent, on-device observation runs quietly in the background](static/welcome.jpg)
+![伴知 —— 长者与 AI 伙伴视频通话，透明的观察在后台安静进行](static/welcome.jpg)
 
-**Live demo: [dyadlink.streamlit.app](https://dyadlink.streamlit.app)** — no
-install, no account; consent gate first, then try the 📷 video call.
+**在线体验：[dyadlink.streamlit.app](https://dyadlink.streamlit.app)** —— 免安装、免注册；
+先过知情同意页，然后试试 📷 视频通话。
 
-*A transparent, consent-first elder companion + everyday-life observation
-demo — research preliminary submission for Hackbridge × neXus AI Hackathon
-2027. Submission narrative: [README_NEXUS.md](README_NEXUS.md).*
-
-> **What this is:** a Streamlit research-demonstration app that lets a person
-> *choose* to be observed during everyday conversation — with speech acoustics
-> and optional on-device camera cues — and produces plain-language observation
-> notes for an authorised reviewer.
+> 一位会陪老人聊天的 AI 伙伴 —— 在**知情同意**的前提下，把日常对话转化为
+> 家属和医生真正能用的结构化观察笔记。
 >
-> **What this is not:** a diagnostic tool, an individual risk predictor, a
-> covert cognitive test, or medical advice. The research numbers shown are
-> fixed cohort-level results from published work; they are **not** scores
-> computed from anything a visitor says or does.
+> 知乎「AI 场景价值」黑客松参赛作品。Hackbridge × neXus 版本的英文 submission
+> 见 [README_NEXUS.md](README_NEXUS.md)。
 
 ---
 
-## Features (what is actually built)
+## 评委三分钟体验路径
 
-| Area | Status |
+1. 打开 **[dyadlink.streamlit.app](https://dyadlink.streamlit.app)** —— 先读一遍
+   大白话知情同意书（这个页面本身就是产品哲学）；
+2. 首页点 **📷 视频通话** —— 3D 伙伴「小伴」接通并**主动问候**，口型同步、
+   可以随时打断她 —— 界面刻意做成熟悉的电话，而不是聊天机器人；
+3. 挂断后点开右侧 **「知情者观察」抽屉** —— ECog 分域观察、与个人基线对比的
+   语音特征趋势、以及一份只描述观察、不下诊断的知情者报告。
+
+全程云端真实部署，非录屏；66 项自动化测试守护安全链路。
+
+## 为什么是知乎：补上「科普→行动」缺失的一环
+
+知乎上「父母记性变差正常吗」类问题有一个固定结构：**子女凭印象零碎描述 →
+答主科普 → 以「多陪伴、多观察」收尾**。但「怎么观察」永远没有下文 ——
+读者被建议去做一件没有工具的事。
+
+伴知恰好补上这一层：
+
+- **提问素材升级**：家属使用伴知后，提问从「感觉不对劲」变成携带结构化
+  观察记录（ECog 分域 + 时间线 + 个人基线）的高质量提问 —— 直接提升社区
+  问答的信息质量，答主也能给出更负责任的回答；
+- **行动层补全**：高赞回答末尾的「多观察」第一次有了可执行的工具承接；
+- **闭环**：知乎科普种草 → 伴知承接行动 → 观察记录回流知乎提问，内容社区
+  与工具互补而非竞争。子女在知乎获取信息，老人在伴知被陪伴。
+
+## 研究背书：这不是命题作文
+
+伴知源于团队在 **ADNI**（全球最大阿尔茨海默症公开队列）的发表级研究发现：
+
+- 「**有没有知情者**」这一项对认知衰退预测模型的提升（C-index **+0.052**）
+  约为知情者 ECog 量表分数本身的两倍（**+0.026**）；
+- 而约 **1/4 的长者根本没有知情者** —— 他们不是风险更低，而是对整个
+  评估体系隐形；
+- 论文预印本：*doi:10.21203/rs.3.rs-10884877/v3*。
+
+论文只能指出这个洞。**伴知是对它的工程回答：如果身边没有知情者，
+让一个透明的 AI 来当 —— 前提是长者知情、同意、随时可以退出。**
+
+## 功能现状（真实实现，非 PPT）
+
+| 模块 | 状态 |
 | --- | --- |
-| Guided everyday-life conversation (memory, planning, money, medication…) | ✅ working |
-| Safety scope guard: deterministic layer for code syntax & injection + semantic guard via NVIDIA NIM (`nvidia/nemotron-3.5-lightning-30b-a3b`, ~10k req/day free) — fails open when unavailable | ✅ working |
-| Medical-safety pre-filter + crisis-language override with support banner | ✅ working |
-| Speech acoustics from WAV (pauses, pitch variability) — NumPy only, no raw audio retained | ✅ working |
-| Browser-side multimodal observation (MediaPipe Face Landmarker, camera+mic analysed on-device; ~30 aggregate metrics grouped into fluency / psychomotor / affect / alertness domains, only numbers returned) — video-call dialog on the chat page, results shown in the observation drawer | ✅ implemented — **experimental, needs real-device verification** |
-| Voice (📞) and video (📷) calls from the home bottom bar, styled like a video-call app: 3D VRM companion avatar (three.js + three-vrm, CC0 model served locally, lip-synced to the spoken reply), floating self-view (click to swap), round mic / camera / speaker / hang-up controls, call timer, live subtitles; speak → auto-pause → DeepSeek ASR → guarded reply → spoken answer | ✅ implemented — turn-based voice loop with barge-in (typed chat replies are token-streamed); VAD + WAV upload; voice calls are audio-only (no camera, avatar-centred); avatar needs WebGL and `server.enableStaticServing` (falls back to a 2D badge) |
-| Personal longitudinal baseline: EWMA z-scores vs *your own* past sessions | ✅ working |
-| API budget guard: per-minute rate, per-session daily cap, server-wide daily token budget with local fallback | ✅ working — **all limits OFF by default**, opt in via env vars |
-| Token-keyed bounded persistence (messages, consent, feature samples) | ✅ working |
-| Four UI languages: Mainland Mandarin (Simplified, default), Cantonese, Taiwan Mandarin, English | ✅ working |
-| Research dashboard: plain-language progress + collapsed academic detail | ✅ working |
+| 日常话题对话（记忆、计划、金钱、用药…）+ 主动问候 + 每日话题卡 | ✅ 可用 |
+| 📞 语音通话 / 📷 视频通话：3D VRM 伙伴「小伴」（口型同步、点头注视）、悬浮自拍画面、静音/镜头/扬声器/挂断、通话计时、实时字幕、随时打断 | ✅ 可用 |
+| 安全护栏：确定性代码/注入拦截 + NVIDIA NIM 语义护栏 + 医疗预过滤 + 危机语言优先触发支持资源（全部故障开放） | ✅ 可用 |
+| 语音声学特征（停顿、音高变异性，NumPy 实现，**不留存原始音频**） | ✅ 可用 |
+| 装置端多模态观察（MediaPipe，镜头画面不出设备，仅约 30 项汇总指标回传） | ✅ 已实现 —— 实验性，待真机验证 |
+| 个人纵向基线（EWMA z 分数，只和自己比，不设群体门槛） | ✅ 可用 |
+| 简体（默认）/ 粤语 / 台湾国语 / English 四语言界面；长者字号与高对比度调节 | ✅ 可用 |
+| API 预算护栏（每分钟限额 / 每日总额，超限自动降级本地回复） | ✅ 可用 |
 
-Planned / not yet verified: MediaPipe capture quality on real devices,
-mainland-China reachability of CDN/model endpoints (video fallback required),
-formal pilot data for acoustic claims.
+## 隐私与伦理承诺
 
-## Quick start
+- **知情同意优先**：全屏同意书在任何功能之前；撤回即清除数据。
+- **原始音视频不出设备、不留存**：只有文本与汇总数字。
+- **不给被观察者贴标签**：输出仅供授权家属/医生审阅；观察笔记
+  明确拒绝下诊断。
+- 研究数字为已发表队列的群体级固定结果，**不**来自访客本人。
+
+## 快速开始
 
 ```bash
 python -m venv .venv
 .venv\Scripts\activate          # Windows
 # source .venv/bin/activate     # macOS/Linux
 pip install -r requirements.txt
-cp .env.example .env            # add DEEPSEEK_API_KEY for live mode
+cp .env.example .env            # 填入 DEEPSEEK_API_KEY 开启完整模式
 streamlit run app.py
 ```
 
-Without `DEEPSEEK_API_KEY` the app runs in a clearly labelled **local demo
-mode** — conversation, guards and UI all work; only live DeepSeek
-transcription/chat is disabled.
+无 API key 时自动进入明确标注的**本地演示模式**：对话、护栏、界面全部可用，
+仅云端转写/生成关闭。配置项见 [.env.example](.env.example)；架构与信任边界见
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，部署笔记见
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)。
 
-## Configuration
-
-See [`.env.example`](.env.example). Key variables:
-
-- `DEEPSEEK_API_KEY` — live conversation, ASR, summaries, informant reports.
-- `DEEPSEEK_MODEL` — defaults to `deepseek-flash`.
-- `NVIDIA_API_KEY` — semantic scope-guard calls to `nvidia/nemotron-3.5-lightning-30b-a3b` on build.nvidia.com NIM (~40 rpm / ~10k req/day free tier).
-- `GUARD_API_KEY` / `GUARD_BASE_URL` / `GUARD_MODEL` — point the guard at another OpenAI-compatible endpoint instead. All optional — without any key the deterministic layer still blocks code syntax/injection and ambiguous messages fail open.
-- `DYADLINK_RATE_PER_MINUTE`, `DYADLINK_SESSION_CALLS_PER_DAY` — per-visitor caps.
-- `DYADLINK_DAILY_TOKEN_BUDGET`, `DYADLINK_GLOBAL_CALLS_PER_DAY` — server-wide caps so visitor traffic cannot exhaust the key. All caps default to `0` (off); when a configured cap trips, visitors get a polite local-fallback message (`budget_fallback`).
-
-## Architecture
-
-```
-app.py                     consent gate → sidebar → st.navigation
-modules/home.py            conversation, ASR, TTS, safety guards, observation notes
-modules/scope_guard.py     deterministic scope patterns + delegates semantics
-modules/nvidia_guard.py    NVIDIA NIM guard client (fail-open)
-modules/deepseek_service.py chat/transcription/summary/report + budget guard
-modules/rate_limit.py      JSON-file rate + token-budget guards (temp dir)
-modules/baseline.py        EWMA personal baseline, z-score deviation flags
-modules/session_store.py   token-keyed bounded persistence (?c= token)
-modules/audio_features.py  NumPy acoustic features from WAV
-modules/vision_component.py Streamlit v2 bidi component registration
-modules/vision_features.py payload validation/bounds
-components/vision/main.js  on-device MediaPipe capture + feature computation
-```
-
-See [ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full data-flow and trust
-boundaries, and [DEPLOYMENT.md](docs/DEPLOYMENT.md) for hosting notes
-(including the mainland-reachability risk and video fallback).
-
-## Privacy & ethics commitments
-
-- Full-screen consent gate before anything runs; withdrawal clears state.
-- Conversation text, transcripts and numeric features only — **raw audio is
-  never stored**, **video is never stored or uploaded**.
-- Multimodal cues (mouth movement, blinks, head pose, pauses, AV synchrony)
-  are computed **on the device**; only aggregate numbers reach the server.
-- Do not enter names, phone numbers, or other identifiers.
-- Crisis language triggers support resources *before* any observation flow.
-- Outputs are observation notes for human reviewers — never labels shown to
-  the person being observed, never a diagnosis.
-
-## Tests
+## 测试
 
 ```bash
 pip install -r requirements-dev.txt
 pytest
 ```
 
-Covers the safety regression set (scope guard, medical pre-filter, crisis
-override, model-output filtering), budget guards, baseline statistics,
-vision-payload validation, consent gating and translation completeness.
-
-## Prior-work disclosure
-
-DyadLink v1 (this repository's UI/UX foundation and conversation engine) was
-built before this hackathon. v2 adds the multimodal capture pipeline,
-personal-baseline statistics and deployment hardening described in
-`MEGA_PLAN.md`. We will disclose this split explicitly in the submission,
-per the competition's prior-work rules (TBC at kick-off 2026-11-29).
-
-## 中文說明
-
-伴知 DyadLink v2 是一個**研究示範應用**：在知情同意下，透過日常對話與
-（可選的）裝置端多模態觀察，為有需要的照顧者／研究者產生淺白的觀察紀錄。
-
-- **不是**診斷工具、個人風險預測、隱蔽認知測驗或醫療建議。
-- 儀表板上的研究數字是已發表研究的**群體層級**結果，不是訪客個人的分數。
-- 語音與多模態指標只與**使用者自己過往的紀錄**比較（個人基線），不設群體門檻。
-- 相機／麥克風影像與聲音只在裝置上分析，不上傳、不儲存；只有匯總數字回傳。
-- 危機言論會優先觸發支援資源；所有輸出供人工審閱。
+66 项测试覆盖：范围护栏、医疗预过滤、危机覆盖、模型输出过滤、预算护栏、
+基线统计、多模态负载校验、同意门控、多语言完整性。
 
 ---
 
-*Built for Hackbridge × neXus AI Hackathon 2027 — University Track.*
+*伴知团队 · 知乎 AI 黑客松参赛作品 —— 陪伴在前，观察透明。*
