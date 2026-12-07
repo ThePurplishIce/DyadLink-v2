@@ -594,7 +594,7 @@ def _a11y_state() -> dict:
     a11y = st.session_state.get("a11y")
     if isinstance(a11y, dict):
         return a11y
-    a11y = {"font_scale": 1.15, "contrast": False}
+    a11y = {"font_scale": 1.0, "contrast": False}
     token = current_token()
     if token:
         stored = session_store.get_settings(token)
@@ -663,7 +663,7 @@ def render_accessibility() -> None:
         if reset.button(
             tr("a11y_reset"), key="a11y_reset", width="stretch"
         ):
-            a11y["font_scale"] = 1.15
+            a11y["font_scale"] = 1.0
             a11y["contrast"] = False
             _save_a11y(a11y)
             st.rerun()
