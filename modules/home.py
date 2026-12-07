@@ -409,7 +409,7 @@ def _complete_pending_reply(
 
     mode = "deepseek"
     with container:
-        with st.chat_message("assistant", avatar="🌷"):
+        with st.chat_message("assistant", avatar=":material/self_care:"):
             try:
                 stream = generate_reply_stream(
                     api_key,
@@ -585,7 +585,7 @@ def _render_conversation(api_key: str | None, live_enabled: bool) -> None:
     for message_index, message in enumerate(messages):
         with st.chat_message(
             message["role"],
-            avatar="🌷" if message["role"] == "assistant" else "🙂",
+            avatar=":material/self_care:" if message["role"] == "assistant" else ":material/person:",
         ):
             if message["role"] == "assistant" and message.get("mode") == "crisis":
                 st.markdown(

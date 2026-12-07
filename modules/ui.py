@@ -126,30 +126,37 @@ def render_global_styles() -> None:
             background: transparent;
         }
 
-        /* chat input: soft rounded card with brand focus ring */
-        div[data-testid="stChatInput"] {
+        /* chat input: soft rounded card with brand focus ring.
+           brute-force override: streamlit's inner wrappers carry their own
+           border/outline colors, so restyle the whole chain. */
+        div[data-testid="stChatInput"],
+        div[data-testid="stChatInput"] > div,
+        div[data-testid="stChatInput"] > div > div {
             background: rgba(255, 255, 255, 0.94);
-            border: 1.5px solid rgba(22, 138, 120, 0.25) !important;
-            border-radius: 1.4rem;
-            box-shadow: 0 8px 24px rgba(23, 63, 84, 0.08);
-            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+            border-color: rgba(22, 138, 120, 0.28) !important;
+            border-radius: 1.4rem !important;
+            box-shadow: 0 8px 24px rgba(23, 63, 84, 0.08) !important;
         }
-        div[data-testid="stChatInput"]:focus-within {
-            border-color: rgba(22, 138, 120, 0.55) !important;
-            box-shadow: 0 8px 26px rgba(22, 138, 120, 0.16);
+        div[data-testid="stChatInput"] textarea {
+            outline: none !important;
+        }
+        div[data-testid="stChatInput"] *:focus-visible {
+            outline: none !important;
+        }
+        div[data-testid="stChatInput"]:focus-within,
+        div[data-testid="stChatInput"]:focus-within > div,
+        div[data-testid="stChatInput"]:focus-within > div > div {
+            border-color: rgba(22, 138, 120, 0.6) !important;
+            box-shadow: 0 8px 26px rgba(22, 138, 120, 0.18) !important;
+        }
+
+        div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatarUser"],
+        div[data-testid="stChatMessage"] [data-testid="chatAvatarIcon-user"] {
+            background: linear-gradient(135deg, #d8eee6 0%, #c2e4d4 100%) !important;
+            border-radius: 50% !important;
         }
 
         /* chat avatars: brand-tinted emoji discs */
-        div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatarAssistant"],
-        div[data-testid="stChatMessage"] [data-testid="chatAvatarIcon-assistant"] {
-            background: linear-gradient(135deg, #fdeeee 0%, #fbe3d8 100%);
-            border-radius: 50%;
-        }
-        div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatarUser"],
-        div[data-testid="stChatMessage"] [data-testid="chatAvatarIcon-user"] {
-            background: linear-gradient(135deg, #d8eee6 0%, #c2e4d4 100%);
-            border-radius: 50%;
-        }
 
         section[data-testid="stSidebar"] {
             background: linear-gradient(180deg, #f4faf8 0%, #f8fbfd 45%, #f4f8fb 100%);
