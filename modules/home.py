@@ -115,6 +115,7 @@ div[data-testid="stVerticalBlockBorderWrapper"]:has(.st-key-topic_card),
 """
 
 
+
 def _initialize_state() -> None:
     st.session_state.setdefault("chat_messages", [])
     st.session_state.setdefault("user_turns", 0)
@@ -408,7 +409,7 @@ def _complete_pending_reply(
 
     mode = "deepseek"
     with container:
-        with st.chat_message("assistant"):
+        with st.chat_message("assistant", avatar="🌷"):
             try:
                 stream = generate_reply_stream(
                     api_key,
@@ -582,7 +583,10 @@ def _render_conversation(api_key: str | None, live_enabled: bool) -> None:
 
     highlight_quote = st.session_state.get("highlight_quote") or ""
     for message_index, message in enumerate(messages):
-        with st.chat_message(message["role"]):
+        with st.chat_message(
+            message["role"],
+            avatar="🌷" if message["role"] == "assistant" else "🙂",
+        ):
             if message["role"] == "assistant" and message.get("mode") == "crisis":
                 st.markdown(
                     f'<div class="crisis-card">{escape(message["content"])}</div>',
@@ -906,34 +910,47 @@ def main() -> None:
             unsafe_allow_html=True,
         )
     components.html(
-        f"""
+        """
         <script>
-        (function () {{
+        (function () {
+          var COUNT = __COUNT__;
           var doc = parent.document;
-          var msgs = {len(st.session_state["chat_messages"])};
-          var last = doc.querySelectorAll('[data-testid="stChatMessage"]');
-          function toLatest(smooth) {{
-            if (!last.length) return;
-            last[last.length - 1].scrollIntoView({{
-              behavior: smooth ? 'smooth' : 'auto', block: 'end'
-            }});
-          }}
-          if (parent.__dyadScrollInit === undefined) {{
-            // fresh load: settle on the title first, then glide to the latest
-            parent.__dyadScrollInit = true;
-            parent.scrollTo({{top: 0, behavior: 'auto'}});
-            var main = doc.querySelector('section.main');
-            if (main) main.scrollTo({{top: 0, behavior: 'auto'}});
-            if (msgs > 0) {{
-              setTimeout(function () {{ toLatest(true); }}, 650);
-            }}
-          }} else {{
-            // a new message just arrived (this frame only re-runs then)
-            toLatest(true);
-          }}
-        }})();
+          var win = parent;
+          function lastMsg() {
+            var m = doc.querySelectorAll('[data-testid="stChatMessage"]');
+            return m.length ? m[m.length - 1] : null;
+          }
+          function go(smooth) {
+            var el = lastMsg();
+            if (el) el.scrollIntoView({behavior: smooth ? 'smooth' : 'auto', block: 'end'});
+          }
+          function retryGo(times, interval) {
+            var n = 0;
+            var t = setInterval(function () {
+              n += 1;
+              var el = lastMsg();
+              if (el) el.scrollIntoView({behavior: 'auto', block: 'end'});
+              if (n >= times) clearInterval(t);
+            }, interval);
+          }
+          if (win.__dyadIntroDone === undefined) {
+            win.__dyadIntroDone = true;
+            win.__dyadCount = COUNT;
+            win.scrollTo(0, 0);
+            var av = doc.querySelector('[data-testid="stAppViewContainer"]');
+            if (av) av.scrollTop = 0;
+            if (COUNT > 0) {
+              setTimeout(function () { go(true); }, 900);
+              setTimeout(function () { retryGo(5, 400); }, 2000);
+            }
+          } else if (COUNT !== win.__dyadCount) {
+            win.__dyadCount = COUNT;
+            go(true);
+            retryGo(6, 400);
+          }
+        })();
         </script>
-        """,
+        """.replace("__COUNT__", str(len(st.session_state["chat_messages"]))),
         height=0,
     )
     if not api_key:
