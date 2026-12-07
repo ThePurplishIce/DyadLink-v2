@@ -10,7 +10,7 @@ st.set_page_config(
     page_title="DyadLink",
     page_icon="static/favicon.png",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded",
 )
 render_global_styles()
 render_required_consent()

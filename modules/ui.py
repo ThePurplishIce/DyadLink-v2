@@ -85,14 +85,22 @@ def render_global_styles() -> None:
             padding: 1.3rem 1.5rem 5.5rem;
         }
 
-        /* hide streamlit chrome: cloud toolbar, hamburger, footer, decoration */
-        [data-testid="stToolbar"],
+        /* hide streamlit chrome: cloud toolbar actions, hamburger, footer, decoration.
+           NOTE: keep stToolbar itself visible - the sidebar expand chevron lives inside it. */
         [data-testid="stDecoration"],
         [data-testid="stMainMenu"],
+        [data-testid="stToolbarActions"],
         footer,
         .stDeployButton {
             display: none !important;
             visibility: hidden !important;
+        }
+
+        [data-testid="stToolbar"] {
+            background: transparent !important;
+        }
+        [data-testid="stSidebarCollapsedControl"] {
+            color: var(--brand, #168a78);
         }
 
         /* rounded friendly buttons with gentle lift */
@@ -119,8 +127,28 @@ def render_global_styles() -> None:
         }
 
         section[data-testid="stSidebar"] {
-            background: #f8fbfd;
+            background: linear-gradient(180deg, #f4faf8 0%, #f8fbfd 45%, #f4f8fb 100%);
             border-right: 1px solid var(--line);
+        }
+
+        /* sidebar nav: soft pill links */
+        section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"] {
+            border-radius: 0.8rem;
+            transition: background 0.12s ease;
+        }
+        section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"]:hover {
+            background: rgba(22, 138, 120, 0.08);
+        }
+        section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"][aria-current="page"] {
+            background: rgba(22, 138, 120, 0.12);
+        }
+
+        /* sidebar widgets: rounded */
+        section[data-testid="stSidebar"] div[data-baseweb="select"] > div {
+            border-radius: 0.8rem;
+        }
+        section[data-testid="stSidebar"] .stButton button {
+            border-radius: 0.9rem !important;
         }
 
         section[data-testid="stSidebar"] [data-testid="stExpander"] {
@@ -406,8 +434,14 @@ def render_global_styles() -> None:
 
         div[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]),
         div[data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {
-            border-color: #bfe0d8;
-            background: linear-gradient(135deg, #eef7f4, #ffffff 80%);
+            border-color: rgba(22, 138, 120, 0.45);
+            background: linear-gradient(135deg, #bfe3d3 0%, #d7ecdf 55%, #e9f5ee 100%);
+            box-shadow: 0 8px 22px rgba(22, 138, 120, 0.14);
+        }
+
+        div[data-testid="stChatMessage"]:not(:has([data-testid="stChatMessageAvatarUser"])):not(:has([data-testid="chatAvatarIcon-user"])) {
+            background: rgba(255, 255, 255, 0.92);
+            border-color: rgba(215, 227, 236, 0.9);
         }
 
         div[data-testid="stChatMessage"] p {

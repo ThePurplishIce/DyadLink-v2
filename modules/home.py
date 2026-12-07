@@ -8,6 +8,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import streamlit as st
+import streamlit.components.v1 as components
 from streamlit.errors import StreamlitInvalidLayoutContextError
 
 from modules import baseline
@@ -904,6 +905,37 @@ def main() -> None:
             '<div class="hero-img" role="img" aria-hidden="true"></div>',
             unsafe_allow_html=True,
         )
+    components.html(
+        f"""
+        <script>
+        (function () {{
+          var doc = parent.document;
+          var msgs = {len(st.session_state["chat_messages"])};
+          var last = doc.querySelectorAll('[data-testid="stChatMessage"]');
+          function toLatest(smooth) {{
+            if (!last.length) return;
+            last[last.length - 1].scrollIntoView({{
+              behavior: smooth ? 'smooth' : 'auto', block: 'end'
+            }});
+          }}
+          if (parent.__dyadScrollInit === undefined) {{
+            // fresh load: settle on the title first, then glide to the latest
+            parent.__dyadScrollInit = true;
+            parent.scrollTo({{top: 0, behavior: 'auto'}});
+            var main = doc.querySelector('section.main');
+            if (main) main.scrollTo({{top: 0, behavior: 'auto'}});
+            if (msgs > 0) {{
+              setTimeout(function () {{ toLatest(true); }}, 650);
+            }}
+          }} else {{
+            // a new message just arrived (this frame only re-runs then)
+            toLatest(true);
+          }}
+        }})();
+        </script>
+        """,
+        height=0,
+    )
     if not api_key:
         st.info(f"{tr('local_mode')} {tr('local_voice_off')}")
 
