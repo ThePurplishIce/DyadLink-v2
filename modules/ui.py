@@ -126,6 +126,32 @@ def render_global_styles() -> None:
             background: transparent;
         }
 
+        /* message bubbles: gentle entrance + crisper separation */
+        @keyframes dyadBubbleIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        div[data-testid="stChatMessage"] {
+            animation: dyadBubbleIn 0.35s ease-out;
+        }
+
+        /* brand header: title gets warm accent underline glow */
+        .page-title {
+            background: linear-gradient(120deg, #173f54 60%, #168a78 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* sidebar buttons: consistent pill feel */
+        section[data-testid="stSidebar"] .stButton button {
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+        }
+        section[data-testid="stSidebar"] .stButton button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(23, 63, 84, 0.12);
+        }
+
         /* chat input: soft rounded card with brand focus ring.
            brute-force override: streamlit's inner wrappers carry their own
            border/outline colors, so restyle the whole chain. */
