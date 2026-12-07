@@ -64,14 +64,51 @@ INFORMANT_REPORT_INTERVAL = 5
 # Two large call buttons sit above the chat input (voice call / video call).
 _BOTTOM_BAR_CSS = """
 <style>
+/* call buttons: brand-green gradient pills */
 .st-key-call_buttons .stButton button {
-  min-height: 3.4rem !important; font-size: 1.12rem !important;
+  min-height: 3.6rem !important; font-size: 1.15rem !important;
+  border-radius: 1.8rem !important;
+  border: none !important;
+  background: linear-gradient(135deg, #21a588 0%, #168a78 55%, #0e6c5c 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 22px rgba(22, 138, 120, 0.30);
+  transition: transform 0.14s ease, box-shadow 0.14s ease !important;
+}
+.st-key-call_buttons .stButton button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(22, 138, 120, 0.38);
+}
+.st-key-call_buttons .stButton button:disabled {
+  background: linear-gradient(135deg, #b9cdc7 0%, #9eb5ae 100%) !important;
+  box-shadow: none;
+}
+.st-key-call_buttons .stButton button * {
+  color: #ffffff !important;
 }
 .st-key-call_buttons [data-testid="stHorizontalBlock"] {
   flex-direction: row !important; flex-wrap: nowrap !important;
 }
 .st-key-call_buttons [data-testid="stColumn"] {
   min-width: 0 !important; flex: 1 1 0 !important; width: auto !important;
+}
+
+/* welcome hero: warm illustration band */
+.hero-img {
+  width: 100%;
+  height: 320px;
+  background: url("app/static/welcome.jpg") center 42% / cover no-repeat, #f5efe4;
+  border-radius: 1.5rem;
+  box-shadow: 0 16px 44px rgba(24, 52, 74, 0.16);
+  margin-bottom: 1.2rem;
+}
+
+/* topic card: warm gradient card */
+div[data-testid="stVerticalBlockBorderWrapper"]:has(.st-key-topic_card),
+.st-key-topic_card {
+  border-radius: 1.2rem !important;
+  border: 1px solid rgba(22, 138, 120, 0.20) !important;
+  background: linear-gradient(135deg, #fdf9f0 0%, #eaf6f1 100%) !important;
+  box-shadow: 0 8px 24px rgba(24, 52, 74, 0.08) !important;
 }
 </style>
 """
@@ -525,7 +562,7 @@ def _render_topic_card(api_key: str | None, live_enabled: bool) -> None:
     if not isinstance(topics, list) or not topics:
         return
     index = date.today().toordinal() % len(topics)
-    with st.container(border=True):
+    with st.container(border=True, key="topic_card"):
         st.markdown(f"**{escape(topics[index])}**")
         if st.button(
             tr("topic_start"),
@@ -862,6 +899,11 @@ def main() -> None:
         f'<h1 class="page-title">{tr("home_title")}</h1>',
         unsafe_allow_html=True,
     )
+    if not st.session_state["chat_messages"]:
+        st.markdown(
+            '<div class="hero-img" role="img" aria-hidden="true"></div>',
+            unsafe_allow_html=True,
+        )
     if not api_key:
         st.info(f"{tr('local_mode')} {tr('local_voice_off')}")
 

@@ -91,6 +91,21 @@ def render_required_consent() -> None:
             min-height: 4.1rem;
             font-size: 1.12rem;
             font-weight: 700;
+            border-radius: 1.6rem !important;
+        }
+        .consent-hero-img {
+            width: 100%;
+            height: 170px;
+            background: url("app/static/welcome.jpg") center 40% / cover no-repeat, #f5efe4;
+            border-radius: 1.1rem;
+            margin: -0.5rem 0 0.8rem;
+            box-shadow: 0 10px 28px rgba(24, 52, 74, 0.12);
+        }
+        .st-key-consent_panel [data-testid="stBaseButton-primary"],
+        .st-key-consent_panel button[kind="primary"] {
+            background: linear-gradient(135deg, #21a588 0%, #168a78 55%, #0e6c5c 100%) !important;
+            border: none !important;
+            box-shadow: 0 8px 22px rgba(22, 138, 120, 0.30);
         }
         @media (max-width: 700px) {
             .st-key-consent_panel {
@@ -104,6 +119,10 @@ def render_required_consent() -> None:
         unsafe_allow_html=True,
     )
     with st.container(key="consent_panel"):
+        st.markdown(
+            '<div class="consent-hero-img" role="img" aria-hidden="true"></div>',
+            unsafe_allow_html=True,
+        )
         render_language_selector(in_sidebar=False)
         render_brand(tr("consent_brand"))
         st.markdown(

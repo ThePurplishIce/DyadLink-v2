@@ -29,6 +29,10 @@ def render_global_styles() -> None:
                 radial-gradient(ellipse at 10% 0%, rgba(220, 239, 246, 0.76), transparent 34%),
                 linear-gradient(180deg, #f4f8fb 0%, #f8fafc 52%, #f2f7fa 100%);
             color: var(--ink);
+            font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+                "Noto Sans CJK SC", "Source Han Sans SC", system-ui, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            text-rendering: optimizeLegibility;
         }
 
         .stApp,
