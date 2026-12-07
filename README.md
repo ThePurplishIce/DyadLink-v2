@@ -1,8 +1,13 @@
 # 伴知 DyadLink v2
 
-*A transparent, consent-first everyday-life observation demo — research
-preliminary submission for Hackbridge × neXus AI Hackathon 2027 (Voice &
-Multimodal track, provisional).*
+![DyadLink — an elder video-calling her AI companion while transparent, on-device observation runs quietly in the background](static/welcome.jpg)
+
+**Live demo: [dyadlink.streamlit.app](https://dyadlink.streamlit.app)** — no
+install, no account; consent gate first, then try the 📷 video call.
+
+*A transparent, consent-first elder companion + everyday-life observation
+demo — research preliminary submission for Hackbridge × neXus AI Hackathon
+2027. Submission narrative: [README_NEXUS.md](README_NEXUS.md).*
 
 > **What this is:** a Streamlit research-demonstration app that lets a person
 > *choose* to be observed during everyday conversation — with speech acoustics
